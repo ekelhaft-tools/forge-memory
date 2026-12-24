@@ -5,7 +5,7 @@
 //! a secret or a text that somebody planted; errors name the field.
 
 use crate::Result;
-use crate::output::{shows_nothing, unsafe_in_text};
+use crate::output::{is_blank, shows_nothing, unsafe_in_text};
 use serde::Serialize;
 use serde_json::json;
 use std::collections::BTreeSet;
@@ -409,20 +409,22 @@ fn line(raw: &str) -> Result<()> {
 /// spell out anything. So each of them needs a neighbour that it belongs to, and
 /// none follows another one of its kind.
 ///
+/// Of the blanks only the ordinary one and three that people write are allowed: the
+/// two no-break spaces and the wide one of Chinese and Japanese. With all 18 kinds
+/// a hundred gaps between words could carry a sentence of sixty letters.
+///
 /// Accents and joined characters have no place of their own either: a row of
 /// hundreds can look like one letter. The longest emoji has a row of nine, a word
 /// hardly more than half of that.
 fn nothing_hidden(raw: &str) -> Result<()> {
     let all: Vec<char> = raw.chars().collect();
-    // Braille without a dot is no white space for Unicode, but looks like it.
-    let blank = |c: char| c.is_whitespace() || c == '\u{2800}';
-    let seen = |c: char| !(blank(c) || shows_nothing(c) || unsafe_in_text(c));
+    let seen = |c: char| !(is_blank(c) || shows_nothing(c) || unsafe_in_text(c));
     let belongs = |at: usize| {
         let before = if at == 0 { ' ' } else { all[at - 1] };
         let after = all.get(at + 1).copied().unwrap_or(' ');
         match all[at] {
             ' ' => true,
-            c if blank(c) => !blank(before) && !blank(after),
+            '\u{a0}' | '\u{202f}' | '\u{3000}' => !is_blank(before) && !is_blank(after),
             '\u{fe00}'..='\u{fe0f}' => seen(before) && has_variants(before),
             // Persian joins its endings to foreign words like this too.
             '\u{200c}' | '\u{200d}' => {
@@ -434,17 +436,19 @@ fn nothing_hidden(raw: &str) -> Result<()> {
             // Tags spell out ASCII. These selectors and the 16 above make one for
             // each byte.
             '\u{e0000}'..='\u{e0fff}' => false,
-            c => !shows_nothing(c),
+            c => !is_blank(c) && !shows_nothing(c),
         }
     };
     let mut row = 0;
     for (at, &c) in all.iter().enumerate() {
         let named = || format!("character {}, U+{:04X},", at + 1, u32::from(c));
         if !belongs(at) {
-            return Err(format!(
-                "{} is invisible and could hide text there; leave it out",
-                named()
-            ));
+            let problem = if is_blank(c) {
+                "is an unusual blank that could hide text there; use an ordinary one"
+            } else {
+                "is invisible and could hide text there; leave it out"
+            };
+            return Err(format!("{} {problem}", named()));
         }
         let depends = match c {
             // Vowels and ends of Korean syllables, and skin tones.
@@ -1042,7 +1046,7 @@ date = "2026-12-24T09:00:00Z"
             "葛\u{fe00}。\u{fe01} 𝒜\u{fe00} ≨\u{fe00}",
             "ᠠ\u{180b}",
             // Blanks that a language or a program puts between two characters.
-            "Ça va\u{202f}? 10\u{a0}kB 東京\u{3000}大阪 a\u{2800}b",
+            "Ça va\u{202f}? 10\u{a0}kB 東京\u{3000}大阪",
             "   Rows of plain blanks   and quotes \"\"\"\"\"\"\"\"\"\"\"",
         ] {
             // A text needs a letter, too, and a path cannot have these two.
@@ -1071,7 +1075,7 @@ date = "2026-12-24T09:00:00Z"
             // Blanks: two in a row, and at the edges.
             "a\u{a0}\u{2003}b",
             "a\u{a0} b",
-            "a \u{2800}b",
+            "a \u{3000}b",
             "\u{a0}a",
             "a\u{3000}",
             // Ten in a row: points on a Hebrew letter, a Korean syllable, emoji.
@@ -1088,6 +1092,14 @@ date = "2026-12-24T09:00:00Z"
         let all = ('\0'..=char::MAX).filter(|c| shows_nothing(*c));
         bad.extend(all.map(|c| format!("a{c}b")));
         assert!(bad.len() > 3900);
+        // Of all blanks these are the ones that people write.
+        let blanks: Vec<_> = ('\0'..=char::MAX).filter(|c| is_blank(*c)).collect();
+        let (usual, rare): (Vec<_>, Vec<_>) = blanks
+            .into_iter()
+            .partition(|c| " \u{a0}\u{202f}\u{3000}".contains(*c));
+        assert!(usual.iter().all(|c| writes(&format!("a{c}b"))));
+        assert!(rare.len() > 14);
+        bad.extend(rare.iter().map(|c| format!("a{c}b")));
         for bad in bad {
             assert!(!writes(&format!("{bad} text")), "{bad:?}");
             assert!(literal_path(&bad).is_err(), "{bad:?}");
@@ -1110,8 +1122,12 @@ date = "2026-12-24T09:00:00Z"
             &format!("reason = \"{text}\""),
         ));
         assert!(message.starts_with("`reason`: character 20, "), "{message}");
-        let text = format!("Lines{}count.", "\u{2000}\u{2003}\u{a0}".repeat(9));
-        assert!(!writes(&text));
+        for text in ["a\u{2009}b", "a\u{3000}\u{3000}b"] {
+            let message = line(text).unwrap_err();
+            let end = ", is an unusual blank that could hide text there; use an ordinary one";
+            assert!(message.starts_with("character 2, U+"), "{message}");
+            assert!(message.ends_with(end), "{message}");
+        }
         let accents = |n| "e".to_owned() + &"\u{301}".repeat(n);
         assert_eq!(line(&accents(MAX_ROW)), Ok(()));
         assert_eq!(

@@ -155,8 +155,15 @@ zero width space, which Khmer and Thai use. A row of blanks appears as one.
 If you may not see each character of a text, for example because it has emoji,
 accents or a row of blanks, `[characters: 27]` after it says how many there are.
 If that is far more than what you see, something is hidden there.
-`forge memory list --json | jq -a .` spells out every such character; without
+`[unusual blanks: 2]` counts the blanks other than the ordinary one. They are
+normal in French, Russian, Czech and Polish, there even in every fourth gap. In
+other languages more than a few can spell out something: it is enough which gaps
+have one.
+
+`forge memory list --json | jq -a .` spells out all these characters; without
 `jq` the terminal shows the text no better than before.
+
+Nothing marks letters that look alike, such as the Latin and the Cyrillic a.
 
 Some characters stay unseen all the same, and a row of them could hide a whole
 sentence. So `add` and `retract` take them in texts, reasons and paths only
@@ -165,8 +172,9 @@ where they belong, and never two of a kind in a row:
 - joiners in emoji and beside letters other than those of ASCII, as in می‌خواهم;
 - variation selectors after emoji, symbols, digits and Chinese characters, as in
   ❤️;
-- blanks other than the ordinary one, such as a no-break space, between two
-  characters that you can see. `list` shows them as an ordinary blank.
+- the no-break spaces U+00A0 and U+202F and the wide blank U+3000 between two
+  characters that are no blanks. `list` shows them as an ordinary blank. Use an
+  ordinary one in place of any other kind, such as a thin space.
 
 One character can carry at most nine others that have no place of their own, such
 as accents, joiners and selectors. That is as many as the longest emoji has.

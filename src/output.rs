@@ -47,21 +47,37 @@ pub fn printable_name(name: &str) -> String {
 ///
 /// If a person may not see each character, their number follows. The rules of a
 /// record refuse what is known to hide text, but fonts and terminals differ, and
-/// some let a row of signs look like one or drop it.
+/// some let a row of signs look like one or drop it. So does the number of blanks
+/// other than the ordinary one, because which of them stands where can say
+/// something as well.
 pub fn recorded(text: &str) -> String {
-    // Braille without a dot is no white space for Unicode, but looks like it.
     let words: Vec<_> = text
-        .split(|c: char| c.is_whitespace() || c == '\u{2800}')
+        .split(is_blank)
         .filter(|word| !word.is_empty())
         .collect();
     let words = words.join(" ");
     let count = text.chars().count();
+    let unusual = text.chars().filter(|c| is_blank(*c) && *c != ' ').count();
     let plain = |c| has_own_place(c) || unsafe_in_text(c);
-    if words.chars().count() == count && words.chars().all(plain) {
-        printable(&words)
-    } else {
-        format!("{} [characters: {count}]", printable(&words))
+    let mut notes = Vec::new();
+    if words.chars().count() != count || !words.chars().all(plain) {
+        notes.push(format!("characters: {count}"));
     }
+    if unusual > 0 {
+        notes.push(format!("unusual blanks: {unusual}"));
+    }
+    let words = printable(&words);
+    if notes.is_empty() {
+        words
+    } else {
+        format!("{words} [{}]", notes.join(", "))
+    }
+}
+
+/// Whether a character looks like a gap between words.
+pub fn is_blank(c: char) -> bool {
+    // Braille without a dot is no white space for Unicode, but looks like it.
+    c.is_whitespace() || c == '\u{2800}'
 }
 
 /// Whether a character surely takes a place of its own, by blocks: Latin, Greek
@@ -194,8 +210,10 @@ mod tests {
         ] {
             assert_eq!(recorded(plain), printable(plain));
         }
-        assert_eq!(recorded("10\u{a0}kB"), "10 kB");
         for (text, shown) in [
+            ("10\u{a0}kB", "10 kB [unusual blanks: 1]"),
+            ("a\u{2800}b\u{3000}c d", "a b c d [unusual blanks: 2]"),
+            ("a\u{202f}b  c", "a b c [characters: 6, unusual blanks: 1]"),
             ("One.   Two. ", "One. Two. [characters: 12]"),
             ("ok ❤\u{fe0f}", "ok ❤\u{fe0f} [characters: 5]"),
             ("e\u{301}", "e\u{301} [characters: 2]"),

@@ -957,8 +957,8 @@ fn a_field_that_breaks_its_rule_is_refused() {
     );
     let error = w.refused(&app, &say(&format!("One.{hidden}"), &[]));
     says(&error, "`text`: character 9, U+E0159, is invisible");
-    let error = w.refused(&app, &say("One\u{2003}\u{a0}two.", &[]));
-    says(&error, "`text`: character 4, U+2003, is invisible");
+    let error = w.refused(&app, &say("One\u{2003}two.", &[]));
+    says(&error, "`text`: character 4, U+2003, is an unusual blank");
     says(
         &refused(&["--path", "a", "--path", "../b"]),
         "`paths`, number 2: expected",

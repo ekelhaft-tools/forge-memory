@@ -383,8 +383,7 @@ fn a_text_never_has_the_double_spaces_of_a_head() {
     let (s, project) = joined();
     let head = "0123456789ab  fact  2026-01-04  whole project";
     let gap = " ".repeat(70);
-    // A blank that Unicode does not call white space.
-    let other = head.replace("  ", "\u{2800}");
+    let other = head.replace("  ", "\u{3000}");
     let texts = [format!("Text.{gap}{head}"), format!("Text.{gap}{other}")];
     let path = format!("src{gap}{head}");
     let old = s.new_records(
@@ -404,7 +403,10 @@ fn a_text_never_has_the_double_spaces_of_a_head() {
         "app in memory notes: 2 entries (1 current)".into(),
         String::new(),
         format!("{}  fact  2026-01-02  whole project", old[1].short()),
-        format!("  Text. {plain} {}", all(&texts[1])),
+        format!(
+            "  Text. {plain} {}",
+            all(&texts[1]).replace(']', ", unusual blanks: 3]")
+        ),
         String::new(),
         format!(
             "{}  retracted  fact  2026-01-01  src {plain} {src}",
