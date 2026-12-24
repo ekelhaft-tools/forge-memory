@@ -16,11 +16,13 @@ task that owns a file the note is about, the note is in the agent's packet.
 
 ## Install
 
-You need FORGE 0.5.0 or later, Git 2.38+ and Rust 1.95+. Nothing is released
-yet, there are no prebuilt binaries, and only macOS was tested. In a checkout
-of this repository:
+You need FORGE 0.5.0 or later, Git 2.38+ and Rust 1.95+. There is no release
+and no prebuilt binary yet, you build forge-memory yourself. It was tested on
+macOS (arm64) and Linux (x86_64), not on Windows.
 
 ```sh
+git clone https://github.com/ekelhaft-tools/forge-memory
+cd forge-memory
 cargo install --locked --path .
 forge memory --version
 ```

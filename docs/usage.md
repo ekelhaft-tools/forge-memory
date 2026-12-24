@@ -617,7 +617,8 @@ Next to these files a memory may have a `README…`, a `LICENSE…` and a
 
 ## Limits
 
-- Tested on macOS only. There are no prebuilt binaries.
+- Tested on macOS (arm64) and Linux (x86_64), not on Windows. There are no
+  prebuilt binaries.
 - 10,000 records per memory, retractions included, and 4 KiB per record. A full
   memory takes no new entry. Reading one took half a second to a few seconds on
   a busy laptop. If FORGE gives up on it, raise its

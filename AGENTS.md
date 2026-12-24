@@ -45,9 +45,9 @@ FORGE_BIN=/path/to/forge cargo test --locked --test forge -- --ignored
 
 ## Keep private things out
 
-This repository is meant to become public. Name no private project,
-repository, session, person, host or local path, neither in files nor in
-commit messages or session records. Examples and tests use invented names.
+This repository is public. Name no private project, repository, session,
+person, host or local path, neither in files nor in commit messages, pull
+requests or session records. Examples and tests use invented names.
 
 ## Git
 
