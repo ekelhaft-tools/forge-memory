@@ -1,0 +1,170 @@
+//! What a command prints: one JSON object or text, and how it exits.
+
+use serde_json::Value;
+
+/// The result of a command, in both forms.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Outcome {
+    /// Printed as one line with `--json`.
+    pub json: Value,
+    /// Printed otherwise. Texts from a memory or a project in it have gone
+    /// through [`printable`].
+    pub text: String,
+    /// Whether the command exits with 0. A check that found something has an
+    /// outcome that is not ok, not an error.
+    pub ok: bool,
+}
+
+impl Outcome {
+    pub fn new(json: Value, text: impl Into<String>) -> Self {
+        Self {
+            json,
+            text: text.into(),
+            ok: true,
+        }
+    }
+}
+
+/// A text from a memory, a project or the command line for text output:
+/// characters that can steer a terminal, reorder the text around them or hide
+/// are escaped. JSON output keeps texts as they are.
+pub fn printable(text: &str) -> String {
+    text.chars()
+        .map(|c| {
+            if unsafe_in_text(c) {
+                c.escape_default().to_string()
+            } else {
+                c.to_string()
+            }
+        })
+        .collect()
+}
+
+/// Controls, line and paragraph separators, the bidirectional marks,
+/// embeddings and isolates, and characters that nobody sees while an agent
+/// reads them. Those that [`shows_nothing`] knows are invisible too, but languages
+/// and emoji need them.
+///
+/// Tags can spell out whole sentences. The flags of England, Scotland and Wales
+/// consist of them as well: a black flag stays, followed by escapes.
+pub fn unsafe_in_text(c: char) -> bool {
+    c.is_control()
+        || matches!(
+            c,
+            '\u{ad}'
+                | '\u{061c}'
+                // Four Hangul fillers.
+                | '\u{115f}'
+                | '\u{1160}'
+                | '\u{3164}'
+                | '\u{ffa0}'
+                | '\u{200b}'
+                | '\u{200e}'
+                | '\u{200f}'
+                | '\u{2028}'..='\u{202e}'
+                // Invisible operators, isolates and formats out of use.
+                | '\u{2060}'..='\u{206f}'
+                | '\u{feff}'
+                | '\u{e0000}'..='\u{e007f}'
+        )
+}
+
+/// The other characters that Unicode gives no look of their own, such as joiners
+/// and variation selectors. They belong to the characters around them and stay as
+/// they are. A word of nothing else looks like a gap.
+pub fn shows_nothing(c: char) -> bool {
+    matches!(
+        c,
+        '\u{34f}'
+            // Two Khmer vowels, and what Mongolian has instead of joiners.
+            | '\u{17b4}'
+            | '\u{17b5}'
+            | '\u{180b}'..='\u{180f}'
+            | '\u{200c}'
+            | '\u{200d}'
+            | '\u{fe00}'..='\u{fe0f}'
+            | '\u{fff0}'..='\u{fffb}'
+            // Formats of shorthand and of music.
+            | '\u{1bca0}'..='\u{1bca3}'
+            | '\u{1d173}'..='\u{1d17a}'
+            | '\u{e0080}'..='\u{e0fff}'
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn terminal_sequences_and_line_breaks_are_escaped() {
+        assert_eq!(printable("a\u{1b}[31mb"), "a\\u{1b}[31mb");
+        assert_eq!(printable("a\nb\r\tc\0"), "a\\nb\\r\\tc\\u{0}");
+        assert_eq!(printable("\u{9b}2J\u{7f}"), "\\u{9b}2J\\u{7f}");
+        assert_eq!(printable("a\u{2028}b\u{2029}"), "a\\u{2028}b\\u{2029}");
+    }
+
+    #[test]
+    fn direction_characters_are_escaped() {
+        for c in ['\u{061c}', '\u{200e}', '\u{200f}', '\u{202a}', '\u{202e}'] {
+            assert_eq!(printable(&c.to_string()), c.escape_default().to_string());
+        }
+        for c in ['\u{2066}', '\u{2067}', '\u{2068}', '\u{2069}'] {
+            assert_eq!(printable(&c.to_string()), c.escape_default().to_string());
+        }
+    }
+
+    #[test]
+    fn ordinary_text_stays_as_it_is() {
+        let text = "Grüße, 日本語 and `code` — \\n \"quoted\" 👩‍💻";
+        assert_eq!(printable(text), text);
+        // A joiner that Persian needs, and a variation selector.
+        let text = "می\u{200c}خواهم ❤\u{fe0f} 한국어 🇫🇷";
+        assert_eq!(printable(text), text);
+        assert_eq!(text.chars().filter(|c| shows_nothing(*c)).count(), 2);
+    }
+
+    #[test]
+    fn invisible_characters_are_escaped() {
+        let hidden = "\u{ad}\u{200b}\u{2060}\u{2061}\u{2062}\u{2063}\u{2064}\u{feff}\
+                      \u{115f}\u{1160}\u{3164}\u{ffa0}\u{e0000}\u{e0041}\u{e007f}";
+        for c in hidden.chars() {
+            assert_eq!(printable(&c.to_string()), c.escape_default().to_string());
+        }
+    }
+
+    #[test]
+    fn each_character_without_a_look_is_escaped_or_known_to_show_nothing() {
+        // What Unicode calls `Default_Ignorable_Code_Point`.
+        let ignorable = [
+            0xad..=0xad,
+            0x34f..=0x34f,
+            0x61c..=0x61c,
+            0x115f..=0x1160,
+            0x17b4..=0x17b5,
+            0x180b..=0x180f,
+            0x200b..=0x200f,
+            0x202a..=0x202e,
+            0x2060..=0x206f,
+            0x3164..=0x3164,
+            0xfe00..=0xfe0f,
+            0xfeff..=0xfeff,
+            0xffa0..=0xffa0,
+            0xfff0..=0xfff8,
+            0x1bca0..=0x1bca3,
+            0x1d173..=0x1d17a,
+            0xe0000..=0xe0fff,
+        ];
+        for c in ignorable.into_iter().flatten().filter_map(char::from_u32) {
+            assert!(unsafe_in_text(c) != shows_nothing(c), "{c:?}");
+        }
+        assert!(!" aé日\u{301}👩".chars().any(shows_nothing));
+    }
+
+    #[test]
+    fn a_flag_that_is_spelled_with_tags_is_escaped_behind_the_black_flag() {
+        assert_eq!(
+            printable("🏴\u{e0067}\u{e0062}\u{e0077}\u{e006c}\u{e0073}\u{e007f}"),
+            "🏴\\u{e0067}\\u{e0062}\\u{e0077}\\u{e006c}\\u{e0073}\\u{e007f}"
+        );
+    }
+}

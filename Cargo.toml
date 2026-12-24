@@ -1,0 +1,19 @@
+[package]
+name = "forge-memory"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+description = "Shared memory for FORGE: notes that later work can see, kept in your own Git repositories"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[dependencies]
+blake3 = "1.8"
+clap = { version = "4.6", features = ["derive"] }
+getrandom = "0.4.3"
+serde = { version = "1", features = ["derive"] }
+# A note's fingerprint in FORGE depends on the order of its keys.
+serde_json = { version = "1", features = ["preserve_order"] }
+tempfile = "3.27"
+time = { version = "0.3", features = ["formatting", "parsing"] }
+toml = { version = "1", default-features = false, features = ["serde", "parse", "display", "std"] }
