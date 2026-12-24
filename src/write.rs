@@ -8,7 +8,7 @@
 use crate::cli::{Add, Init, Join, Retract};
 use crate::entry::{Address, Content, Entry, Record, identifier};
 use crate::git::{Change, Repo};
-use crate::output::{Outcome, printable};
+use crate::output::{Outcome, printable, recorded};
 use crate::store::{GOOD_MARKER, Listed, MAX_RECORDS, Member, Membership, Store, new_memory};
 use crate::{Env, Result, not_implemented, scan};
 use serde_json::json;
@@ -173,7 +173,7 @@ pub fn retract(env: &Env, args: &Retract) -> Result<Outcome> {
     let mut lines = vec![format!("{what} from {}:", place(&new.at))];
     let retracted = new.ends();
     lines.extend(retracted.iter().map(titled));
-    lines.push(format!("Reason: {}", printable(&args.reason)));
+    lines.push(format!("Reason: {}", recorded(&args.reason)));
     let mut json = new.json();
     for old in retracted {
         json["retracts"] = json!(old.address.to_string());
@@ -612,12 +612,14 @@ fn exists(root: &Path, path: &str) -> bool {
 
 /// An entry in one line of text output.
 fn line(entry: &Entry) -> String {
-    let about = match entry.paths.as_slice() {
-        [] => "the whole project".to_owned(),
-        paths => paths.join(", "),
+    let paths: Vec<_> = entry.paths.iter().map(|path| recorded(path)).collect();
+    let about = if paths.is_empty() {
+        "the whole project".to_owned()
+    } else {
+        paths.join(", ")
     };
     let kind = entry.kind.as_str();
-    printable(&format!("  {kind} about {about}: {}", entry.text))
+    format!("  {kind} about {about}: {}", recorded(&entry.text))
 }
 
 fn titled(old: &Listed) -> String {

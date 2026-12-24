@@ -3,7 +3,7 @@
 use crate::cli::{List, Verify};
 use crate::entry::{Content, Record, literal_path};
 use crate::git::Repo;
-use crate::output::{Outcome, printable, shows_nothing};
+use crate::output::{Outcome, printable, printable_name, recorded};
 use crate::store::{Damage, Listed, Memory, Store, select};
 use crate::{Env, Result};
 use serde_json::{Value, json};
@@ -210,35 +210,20 @@ fn block(listed: &Listed) -> String {
         head.push(if entry.paths.is_empty() {
             "whole project".into()
         } else {
-            let paths: Vec<_> = entry.paths.iter().map(|path| words(path)).collect();
+            let paths: Vec<_> = entry.paths.iter().map(|path| recorded(path)).collect();
             paths.join(", ")
         });
-        lines.push(format!("  {}", words(&entry.text)));
+        lines.push(format!("  {}", recorded(&entry.text)));
     }
     lines.insert(0, head.join("  "));
     for (address, by) in &listed.ended_by {
         let (how, reason) = end(by);
         let reason = reason
-            .map(|reason| format!(": {}", words(reason)))
+            .map(|reason| format!(": {}", recorded(reason)))
             .unwrap_or_default();
         lines.push(format!("  {how} by {}{reason}", address.short()));
     }
-    let lines: Vec<_> = lines.iter().map(|line| printable(line)).collect();
     lines.join("\n")
-}
-
-/// The words of a text with one space between them. A terminal wraps long lines
-/// without the indent, so with enough blanks a text could put the head of an
-/// entry that does not exist at the start of a line. Such a head now lacks the
-/// double spaces of a real one, as far as Unicode says what is blank. What a font
-/// lacks can look like a gap all the same.
-fn words(text: &str) -> String {
-    // Braille without a dot is no white space for Unicode, but looks like it.
-    // [`printable`] escapes the fillers that do.
-    let words = text
-        .split(|c: char| c.is_whitespace() || c == '\u{2800}')
-        .filter(|word| !word.chars().all(shows_nothing));
-    words.collect::<Vec<_>>().join(" ")
 }
 
 /// The state of a memory: one line, and one more for each damage.
@@ -257,7 +242,9 @@ fn report(env: &Env, memory: &Memory) -> Vec<String> {
         ));
     }
     lines.extend(memory.damage.iter().map(|Damage { file, reason }| {
-        let place = file.as_deref().unwrap_or("the memory as a whole");
+        let place = file
+            .as_deref()
+            .map_or("the memory as a whole".into(), printable_name);
         format!("  {place}: {reason}")
     }));
     lines.iter().map(|line| printable(line)).collect()

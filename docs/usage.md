@@ -101,7 +101,7 @@ Entry edd85aaf30f2 is now in member kestrel of memory private:
 | Option | Meaning |
 | --- | --- |
 | `--kind` | `decision` (what was decided, and why), `gotcha` (what goes wrong if one does not know it), `convention` (how things are done here) or `fact` (how something is) |
-| `--text` | one line of at most 1024 bytes with at least one letter or digit |
+| `--text` | one line of at most 1024 bytes with at least one letter or digit and [nothing hidden](#invisible-characters) |
 | `--path` | a file or folder that the entry is about. Repeat it for more. Without it the entry covers the whole project |
 | `--supersedes` | the address of a current entry that this one replaces. Repeat it for more |
 | `--session`, `--task` | the FORGE session and task that the entry comes from. A task needs a session |
@@ -146,11 +146,35 @@ An entry is `contested` if two clones of a memory replaced the same earlier
 entry and were merged. `list --all` shows what replaced what. Settle it with a
 new entry that has `--supersedes` for each of them.
 
-Text output shows characters that are invisible or change the direction of the
-text as escapes such as `\u{200b}`. That includes the zero width space, which
-Khmer and Thai use, and the flags of England, Scotland and Wales. Variation
-selectors and joiners stay as they are, so you do not see them. JSON has the
-exact text.
+### Invisible characters
+
+`list` shows you what an agent gets. Characters that are invisible or change the
+direction of the text appear as escapes such as `\u{200b}`. That includes the
+zero width space, which Khmer and Thai use. A row of blanks appears as one.
+
+If you may not see each character of a text, for example because it has emoji,
+accents or a row of blanks, `[characters: 27]` after it says how many there are.
+If that is far more than what you see, something is hidden there.
+`forge memory list --json | jq -a .` spells out every such character; without
+`jq` the terminal shows the text no better than before.
+
+Some characters stay unseen all the same, and a row of them could hide a whole
+sentence. So `add` and `retract` take them in texts, reasons and paths only
+where they belong, and never two of a kind in a row:
+
+- joiners in emoji and beside letters other than those of ASCII, as in می‌خواهم;
+- variation selectors after emoji, symbols, digits and Chinese characters, as in
+  ❤️;
+- blanks other than the ordinary one, such as a no-break space, between two
+  characters that you can see. `list` shows them as an ordinary blank.
+
+One character can carry at most nine others that have no place of their own, such
+as accents, joiners and selectors. That is as many as the longest emoji has.
+
+The error names the character to leave out. In a file from somebody else it is
+damage. Never allowed are, among others, tags and the selectors from U+E0100,
+and with them the flags of England, Scotland and Wales and rare variants of
+Chinese characters.
 
 ## What FORGE delivers
 

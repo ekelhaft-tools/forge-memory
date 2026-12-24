@@ -916,6 +916,22 @@ fn add_shows_the_note_and_then_writes_it() {
 }
 
 #[test]
+fn a_preview_says_how_many_characters_a_text_has_if_some_may_hide() {
+    let (w, app) = World::with_app();
+    let path = ["--path", "src/👩"];
+    let args = say("One   👩.", &path);
+    let shown = w.preview(&app, &args).1;
+    let note = "about src/👩 [characters: 5]: One 👩. [characters: 8]";
+    says(&shown, note);
+    let value = w.ok(&app, &[&args[..], &["--apply"]].concat());
+    let address = value["address"].as_str().unwrap();
+    let args = ["retract", address, "--reason", "Gone 👩."];
+    let shown = w.preview(&app, &args).1;
+    says(&shown, note);
+    says(&shown, "Reason: Gone 👩. [characters: 7]");
+}
+
+#[test]
 fn a_path_that_does_not_exist_gets_a_hint() {
     let (w, app) = World::with_app();
     let hint = "Check the spelling: this checkout has no";
@@ -933,6 +949,16 @@ fn a_field_that_breaks_its_rule_is_refused() {
     let (w, app) = World::with_app();
     let refused = |more: &[&str]| w.refused(&app, &say("One.", more));
     says(&refused(&["--path", "src/"]), "`paths`, number 1: expected");
+    // What `list` would not show and an agent would get.
+    let hidden = "src/\u{e0159}\u{e0157}";
+    says(
+        &refused(&["--path", hidden]),
+        "`paths`, number 1: character 5, ",
+    );
+    let error = w.refused(&app, &say(&format!("One.{hidden}"), &[]));
+    says(&error, "`text`: character 9, U+E0159, is invisible");
+    let error = w.refused(&app, &say("One\u{2003}\u{a0}two.", &[]));
+    says(&error, "`text`: character 4, U+2003, is invisible");
     says(
         &refused(&["--path", "a", "--path", "../b"]),
         "`paths`, number 2: expected",

@@ -383,9 +383,8 @@ fn a_text_never_has_the_double_spaces_of_a_head() {
     let (s, project) = joined();
     let head = "0123456789ab  fact  2026-01-04  whole project";
     let gap = " ".repeat(70);
-    // A blank that Unicode does not call white space, and words that show nothing.
-    let hidden = "\u{2800}\u{200d}\u{fe0f} \u{200c} \u{34f} \u{e0100} ";
-    let other = head.replace("  ", hidden);
+    // A blank that Unicode does not call white space.
+    let other = head.replace("  ", "\u{2800}");
     let texts = [format!("Text.{gap}{head}"), format!("Text.{gap}{other}")];
     let path = format!("src{gap}{head}");
     let old = s.new_records(
@@ -398,18 +397,21 @@ fn a_text_never_has_the_double_spaces_of_a_head() {
     let end = record("app", 3, retraction(old[0], &texts[0]));
     let end = s.new_records("notes", &[end])[0];
     let plain = "0123456789ab fact 2026-01-04 whole project";
+    // The number tells that blanks are missing.
+    let all = |text: &str| format!("[characters: {}]", text.chars().count());
+    let (long, src) = (all(&texts[0]), all(&path));
     let expected = [
         "app in memory notes: 2 entries (1 current)".into(),
         String::new(),
         format!("{}  fact  2026-01-02  whole project", old[1].short()),
-        format!("  Text. {plain}"),
+        format!("  Text. {plain} {}", all(&texts[1])),
         String::new(),
         format!(
-            "{}  retracted  fact  2026-01-01  src {plain}",
+            "{}  retracted  fact  2026-01-01  src {plain} {src}",
             old[0].short()
         ),
-        format!("  Text. {plain}"),
-        format!("  retracted by {}: Text. {plain}\n", end.short()),
+        format!("  Text. {plain} {long}"),
+        format!("  retracted by {}: Text. {plain} {long}\n", end.short()),
     ];
     assert_eq!(good(&s, &project, &["list", "--all"]), expected.join("\n"));
     // Programs get them as they are.
@@ -426,7 +428,35 @@ fn characters_that_show_nothing_stay_inside_a_word() {
     let text = "👩\u{200d}💻 ❤\u{fe0f} می\u{200c}خواهم";
     s.new_records("notes", &[record("app", 1, fact(text, &[], &[]))]);
     let shown = good(&s, &project, &["list"]);
-    assert!(shown.ends_with(&format!("\n  {text}\n")), "{shown}");
+    let count = text.chars().count();
+    let expected = format!("\n  {text} [characters: {count}]\n");
+    assert!(shown.ends_with(&expected), "{shown}");
+}
+
+#[test]
+fn a_text_with_hidden_words_is_damage_wherever_it_comes_from() {
+    let (s, project) = joined();
+    let entry = record("app", 1, fact("Lines count from 1.", &[], &[]));
+    let file = entry.to_bytes().unwrap();
+    // Somebody who can push to a shared memory does not need `add`.
+    let file = String::from_utf8(file).unwrap();
+    let file = file.replace("from 1.", "from 1.\u{e0159}\u{e0157}\u{e015e}");
+    let path = Address::of(file.as_bytes()).path();
+    s.commit(&s.memory_dir("notes"), &path, &file);
+    let (value, code) = s.json(&project, &["verify"]);
+    let damage = &value["memories"][0]["damage"];
+    assert_eq!((code, &damage[0]["file"]), (1, &json!(path)), "{value}");
+    let reason = damage[0]["reason"].as_str().unwrap();
+    assert!(
+        reason.contains("character 20, U+E0159, is invisible"),
+        "{value}"
+    );
+    let (value, code) = s.json(&project, &["list"]);
+    assert_eq!(code, 1, "{value}");
+    // A file name can hide words too, and only `verify` shows it.
+    s.commit(&s.memory_dir("notes"), "entries/a\u{e0159}\u{fe0f}", "");
+    let (shown, _) = text(&s, &project, &["verify"]);
+    assert!(shown.contains("entries/a\\u{e0159}\\u{fe0f}: "), "{shown}");
 }
 
 #[test]
