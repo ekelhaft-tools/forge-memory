@@ -70,7 +70,7 @@ file:
 
 ```toml
 [context.notes]
-command = ["/Users/robin/.cargo/bin/forge-memory", "context", "private"]
+command = ["/Users/robin/.local/bin/forge-memory", "context", "private"]
 repos = ["a29cbd8dd138d6ec865cf05fa6150a80067137af"]
 ```
 
@@ -617,8 +617,8 @@ Next to these files a memory may have a `README…`, a `LICENSE…` and a
 
 ## Limits
 
-- Tested on macOS (arm64) and Linux (x86_64), not on Windows. There are no
-  prebuilt binaries.
+- Tested on macOS (arm64) and Linux (x86_64). The program for Linux on arm64 was
+  never run. There is none for Windows.
 - 10,000 records per memory, retractions included, and 4 KiB per record. A full
   memory takes no new entry. Reading one took half a second to a few seconds on
   a busy laptop. If FORGE gives up on it, raise its

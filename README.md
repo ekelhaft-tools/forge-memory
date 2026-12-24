@@ -16,20 +16,44 @@ task that owns a file the note is about, the note is in the agent's packet.
 
 ## Install
 
-You need FORGE 0.5.0 or later, Git 2.38+ and Rust 1.95+. There is no release
-and no prebuilt binary yet, you build forge-memory yourself. It was tested on
-macOS (arm64) and Linux (x86_64), not on Windows.
+You need FORGE 0.5.0 or later and Git 2.38+. The
+[releases](https://github.com/ekelhaft-tools/forge-memory/releases) have
+programs for macOS 13 or later and for Linux with glibc 2.28 or later. `FILE`
+is `forge-memory-macos-arm64` (Apple silicon), `forge-memory-macos-x64`,
+`forge-memory-linux-x64` or `forge-memory-linux-arm64`:
 
 ```sh
-git clone https://github.com/ekelhaft-tools/forge-memory
-cd forge-memory
-cargo install --locked --path .
+FILE=forge-memory-macos-arm64
+URL=https://github.com/ekelhaft-tools/forge-memory/releases/latest/download
+curl -fLO "$URL/$FILE" -fLO "$URL/SHA256SUMS"
+shasum -a 256 --check --ignore-missing SHA256SUMS
+```
+
+The last command has to print `OK` for your file. If your Linux has no `shasum`,
+use `sha256sum` with the same options, but without `-a 256`. Then install it:
+
+```sh
+mkdir -p ~/.local/bin
+install -m 755 "$FILE" ~/.local/bin/forge-memory
 forge memory --version
 ```
 
-Cargo puts the program `forge-memory` into `~/.cargo/bin`. That folder has to
-be in your `PATH`, because FORGE looks there for `forge memory`. If another
-tool called `forge` comes first in it, write the full path of FORGE instead.
+The folder has to be in your `PATH`, because FORGE looks there for
+`forge memory`. If another tool called `forge` comes first in it, write the full
+path of FORGE instead.
+
+- The same checksums are in the signed tag. `git cat-file -p v0.1.0` in a clone
+  shows them, and GitHub marks the tag as verified.
+- The programs are not signed by Apple. If you download one with a browser,
+  macOS refuses to start it; with `curl` it starts.
+- Tested on macOS (arm64) and Linux (x86_64). The program for Linux on arm64 was
+  built but never run. There is nothing for Windows yet.
+
+To build it yourself you need Rust 1.95+. Cargo installs into `~/.cargo/bin`:
+
+```sh
+cargo install --locked --git https://github.com/ekelhaft-tools/forge-memory --tag v0.1.0
+```
 
 ## First steps
 
@@ -58,7 +82,7 @@ into `~/.forge/plugins.toml` yourself:
 
 ```toml
 [context.notes]
-command = ["/Users/robin/.cargo/bin/forge-memory", "context", "private"]
+command = ["/Users/robin/.local/bin/forge-memory", "context", "private"]
 repos = ["a29cbd8dd138d6ec865cf05fa6150a80067137af"]
 ```
 

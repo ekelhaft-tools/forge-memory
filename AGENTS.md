@@ -10,6 +10,8 @@ notes in Git repositories of the user, never in a project.
 | `tests/` | integration tests against the built binary |
 | `skill/` | the skill that `forge memory skill` installs |
 | `docs/usage.md` | every command, the file format and the limits |
+| `docs/release.md` | how a release is built, signed and published |
+| `tools/` | the scripts for a release |
 
 ## Build and check
 
